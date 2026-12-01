@@ -549,9 +549,7 @@ async def downloadonemusic(data: DownloadOneMusic, Verifcation=Depends(verificat
 
                 try:
                     # 目录扫描是同步 IO，放到线程池避免阻塞事件循环
-                    await asyncio.to_thread(
-                        xiaomusic.music_library.gen_all_music_list
-                    )
+                    await asyncio.to_thread(xiaomusic.music_library.gen_all_music_list)
                     xiaomusic.update_all_playlist()
                 except Exception as e:
                     log.exception(f"refresh music list failed after download: {e}")

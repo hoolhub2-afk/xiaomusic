@@ -204,9 +204,7 @@ class XiaoMusicDevice:
         latest_list = self.xiaomusic.music_library.music_list[list_name]
 
         # 歌单内容与所选歌单都没变时直接复用，避免每次切歌都做 O(n) 重建
-        current_version = getattr(
-            self.xiaomusic.music_library, "music_list_version", 0
-        )
+        current_version = getattr(self.xiaomusic.music_library, "music_list_version", 0)
         if (
             not force_reshuffle
             and self._play_list

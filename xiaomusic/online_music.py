@@ -1623,4 +1623,3 @@ class OnlineMusicService:
         except Exception as e:
             self.log.error(f"Plugin {plugin_name} {method_name} failed: {e}")
             return {"success": False, "error": str(e)}
-
