@@ -5,6 +5,7 @@ import GitHubIssuesPlugin from './vitepress-plugin-github-issues.mts';
 export default async ({ mode }) => {
   const env = loadEnv(mode || '', process.cwd())
   return defineConfig({
+    base: '/xiaomusic/',
     title: "XiaoMusic",
     description: "XiaoMusic doc",
     themeConfig: {
@@ -24,7 +25,7 @@ export default async ({ mode }) => {
       },
     },
     sitemap: {
-      hostname: 'https://xdocs.hanxi.cc'
+      hostname: 'https://hoolhub2-afk.github.io/xiaomusic/'
     },
     head: [
       ['script', { defer: true, src: 'https://umami.hanxi.cc/script.js', 'data-website-id': '29cca3f5-e420-432b-adc7-8a1325d31c68' }]
