@@ -49,7 +49,7 @@ def default_key_word_dict():
 def default_user_key_word_dict():
     return {
         "测试自定义口令": 'exec#code1("hello")',
-        "测试链接": 'exec#httpget("https://github.com/hanxi/xiaomusic")',
+        "测试链接": 'exec#httpget("https://github.com/hoolhub2-afk/xiaomusic")',
     }
 
 

@@ -15,7 +15,7 @@ hero:
       link: /issues/99
     - theme: alt
       text: GitHub
-      link: https://github.com/hanxi/xiaomusic
+      link: https://github.com/hoolhub2-afk/xiaomusic
 
 features:
   - title: MIT 开源

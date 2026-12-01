@@ -15,7 +15,7 @@ export default async ({ mode }) => {
       ],
 
       socialLinks: [
-        { icon: 'github', link: 'https://github.com/hanxi/xiaomusic' }
+        { icon: 'github', link: 'https://github.com/hoolhub2-afk/xiaomusic' }
       ],
 
       footer: {
@@ -54,11 +54,11 @@ export default async ({ mode }) => {
           titleFromFile: true,
         }),
         GitHubIssuesPlugin({
-          repo: 'hanxi/xiaomusic',
+          repo: 'ghcr.io/hoolhub2-afk/xiaomusic:latest',
           token: env.VITE_GITHUB_ISSUES_TOKEN,
           replaceRules: [
             {
-              baseUrl: 'https://github.com/hanxi/xiaomusic/issues',
+              baseUrl: 'https://github.com/hoolhub2-afk/xiaomusic/issues',
               targetUrl: '/issues',
             },
           ],

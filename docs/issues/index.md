@@ -9,15 +9,15 @@
 >
 > 衷心感谢一路以来所有用户的支持与陪伴 ❤️
 
-[![GitHub License](https://img.shields.io/github/license/hanxi/xiaomusic)](https://github.com/hanxi/xiaomusic)
-[![Docker Image Version](https://img.shields.io/docker/v/hanxi/xiaomusic?sort=semver&label=docker%20image)](https://hub.docker.com/r/hanxi/xiaomusic)
-[![Docker Pulls](https://img.shields.io/docker/pulls/hanxi/xiaomusic)](https://hub.docker.com/r/hanxi/xiaomusic)
+[![GitHub License](https://img.shields.io/github/license/hoolhub2-afk/xiaomusic)](https://github.com/hoolhub2-afk/xiaomusic)
+[![Docker Image Version](https://img.shields.io/badge/GHCR-hoolhub2--afk%2Fxiaomusic-blue)](https://github.com/hoolhub2-afk/xiaomusic/pkgs/container/xiaomusic)
+[![Docker Pulls](https://img.shields.io/badge/GHCR-hoolhub2--afk%2Fxiaomusic-blue)](https://github.com/hoolhub2-afk/xiaomusic/pkgs/container/xiaomusic)
 [![PyPI - Version](https://img.shields.io/pypi/v/xiaomusic)](https://pypi.org/project/xiaomusic/)
 [![PyPI - Downloads](https://img.shields.io/pypi/dm/xiaomusic)](https://pypi.org/project/xiaomusic/)
-[![Python Version from PEP 621 TOML](https://img.shields.io/python/required-version-toml?tomlFilePath=https%3A%2F%2Fraw.githubusercontent.com%2Fhanxi%2Fxiaomusic%2Fmain%2Fpyproject.toml)](https://pypi.org/project/xiaomusic/)
-[![GitHub Release](https://img.shields.io/github/v/release/hanxi/xiaomusic)](https://github.com/hanxi/xiaomusic/releases)
-[![Visitors](https://api.visitorbadge.io/api/daily?path=hanxi%2Fxiaomusic&label=daily%20visitor&countColor=%232ccce4&style=flat)](https://visitorbadge.io/status?path=hanxi%2Fxiaomusic)
-[![Visitors](https://api.visitorbadge.io/api/visitors?path=hanxi%2Fxiaomusic&label=total%20visitor&countColor=%232ccce4&style=flat)](https://visitorbadge.io/status?path=hanxi%2Fxiaomusic)
+[![Python Version from PEP 621 TOML](https://img.shields.io/python/required-version-toml?tomlFilePath=https%3A%2F%2Fraw.githubusercontent.com%2Fhoolhub2-afk%2Fxiaomusic%2Fmain%2Fpyproject.toml)](https://pypi.org/project/xiaomusic/)
+[![GitHub Release](https://img.shields.io/github/v/release/hoolhub2-afk/xiaomusic)](https://github.com/hoolhub2-afk/xiaomusic/releases)
+[![Visitors](https://api.visitorbadge.io/api/daily?path=hoolhub2-afk%2Fxiaomusic&label=daily%20visitor&countColor=%232ccce4&style=flat)](https://visitorbadge.io/status?path=hoolhub2-afk%2Fxiaomusic)
+[![Visitors](https://api.visitorbadge.io/api/visitors?path=hoolhub2-afk%2Fxiaomusic&label=total%20visitor&countColor=%232ccce4&style=flat)](https://visitorbadge.io/status?path=hoolhub2-afk%2Fxiaomusic)
 
 ---
 
@@ -26,16 +26,16 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/hanxi/xiaomusic">🏠 GitHub</a> •
+  <a href="https://github.com/hoolhub2-afk/xiaomusic">🏠 GitHub</a> •
   <a href="https://xdocs.hanxi.cc/">📖 文档</a> •
-  <a href="https://github.com/hanxi/xiaomusic/issues/99">💬 FAQ</a> •
+  <a href="https://github.com/hoolhub2-afk/xiaomusic/issues/99">💬 FAQ</a> •
   <a href="#-讨论区">💭 讨论区</a>
 </p>
 
 ---
 
 > [!TIP]
-> **新手指南**：初次安装遇到问题请查阅 [💬 FAQ问题集合](https://github.com/hanxi/xiaomusic/issues/99)，一般遇到的问题都已经有解决办法。
+> **新手指南**：初次安装遇到问题请查阅 [💬 FAQ问题集合](https://github.com/hoolhub2-afk/xiaomusic/issues/99)，一般遇到的问题都已经有解决办法。
 
 ## 👋 快速入门指南
 
@@ -44,7 +44,7 @@
 ```yaml
 services:
   xiaomusic:
-    image: hanxi/xiaomusic
+    image: ghcr.io/hoolhub2-afk/xiaomusic:latest
     container_name: xiaomusic
     restart: always
     ports:
@@ -59,7 +59,7 @@ services:
 ```yaml
 services:
   xiaomusic:
-    image: docker.hanxi.cc/hanxi/xiaomusic
+    image: ghcr.io/hoolhub2-afk/xiaomusic:latest
     container_name: xiaomusic
     restart: always
     ports:
@@ -74,7 +74,7 @@ services:
 ```yaml
 services:
   xiaomusic:
-    image: hanxi/xiaomusic:main
+    image: ghcr.io/hoolhub2-afk/xiaomusic:main
     container_name: xiaomusic
     restart: always
     ports:
@@ -87,19 +87,19 @@ services:
 对应的 docker 启动命令如下:
 
 ```bash
-docker run -p 58090:8090 -v /xiaomusic_music:/app/music -v /xiaomusic_conf:/app/conf hanxi/xiaomusic
+docker run -p 58090:8090 -v /xiaomusic_music:/app/music -v /xiaomusic_conf:/app/conf ghcr.io/hoolhub2-afk/xiaomusic:latest
 ```
 
 🔥 国内：
 
 ```bash
-docker run -p 58090:8090 -v /xiaomusic_music:/app/music -v /xiaomusic_conf:/app/conf docker.hanxi.cc/hanxi/xiaomusic
+docker run -p 58090:8090 -v /xiaomusic_music:/app/music -v /xiaomusic_conf:/app/conf ghcr.io/hoolhub2-afk/xiaomusic:latest
 ```
 
 测试版：
 
 ```
-docker run -p 58090:8090 -v /xiaomusic_music:/app/music -v /xiaomusic_conf:/app/conf hanxi/xiaomusic:main
+docker run -p 58090:8090 -v /xiaomusic_music:/app/music -v /xiaomusic_conf:/app/conf ghcr.io/hoolhub2-afk/xiaomusic:main
 ```
 
 - 其中 conf 目录为配置文件存放目录，music 目录为音乐存放目录，建议分开配置为不同的目录。
@@ -157,7 +157,7 @@ docker run -p 58090:8090 -v /xiaomusic_music:/app/music -v /xiaomusic_conf:/app/
 
 #### 歌单管理
 - **播放歌单+目录名** - 例如：播放歌单其他
-- **播放歌单第几个+列表名** - 详见 [#158](https://github.com/hanxi/xiaomusic/issues/158)
+- **播放歌单第几个+列表名** - 详见 [#158](https://github.com/hoolhub2-afk/xiaomusic/issues/158)
 - **播放歌单收藏** - 播放收藏歌单
 
 #### 收藏功能
@@ -190,7 +190,7 @@ xiaomusic
 ```
 
 > [!NOTE]
-> `config.json` 文件可以参考 `config-example.json` 文件配置。详见 [#94](https://github.com/hanxi/xiaomusic/issues/94)
+> `config.json` 文件可以参考 `config-example.json` 文件配置。详见 [#94](https://github.com/hoolhub2-afk/xiaomusic/issues/94)
 
 ## 👨‍💻 开发指南
 
@@ -281,13 +281,13 @@ docker build -t xiaomusic .
 > [!NOTE]
 > - 本地音乐会搜索目录下上面格式的文件，下载的歌曲是 mp3 格式
 > - 已知 L05B、L05C、LX06、L16A 不支持 flac 格式
-> - 如果格式不能播放可以打开【转换为MP3】和【型号兼容模式】选项，详见 [#153](https://github.com/hanxi/xiaomusic/issues/153#issuecomment-2328168689)
+> - 如果格式不能播放可以打开【转换为MP3】和【型号兼容模式】选项，详见 [#153](https://github.com/hoolhub2-afk/xiaomusic/issues/153#issuecomment-2328168689)
 
 ## 🌏 网络歌单功能
 
 可以配置一个 json 格式的歌单，支持电台和歌曲，也可以直接用别人分享的链接。同时配备了 m3u 文件格式转换工具，可以很方便地把 m3u 电台文件转换成网络歌单格式的 json 文件。
 
-详细用法见 [#78](https://github.com/hanxi/xiaomusic/issues/78)
+详细用法见 [#78](https://github.com/hoolhub2-afk/xiaomusic/issues/78)
 
 > [!NOTE]
 > 欢迎有想法的朋友们制作更多的歌单转换工具，一起完善项目功能！
@@ -304,17 +304,17 @@ docker build -t xiaomusic .
 ### 📢 讨论区
 
 <p align="center">
-  <a href="https://github.com/hanxi/xiaomusic/issues">💬 GitHub Issues</a> •
+  <a href="https://github.com/hoolhub2-afk/xiaomusic/issues">💬 GitHub Issues</a> •
   <a href="https://pd.qq.com/s/e2jybz0ss">🎮 QQ频道</a> •
   <a href="https://qm.qq.com/q/vQtFRinceA">👥 QQ交流群</a> •
-  <a href="https://github.com/hanxi/xiaomusic/issues/86">💬 微信群</a>
+  <a href="https://github.com/hoolhub2-afk/xiaomusic/issues/86">💬 微信群</a>
 </p>
 
 ### 🤝 如何贡献
 
 我们欢迎所有形式的贡献，包括但不限于：
 
-- 🐛 **报告 Bug**：在 [Issues](https://github.com/hanxi/xiaomusic/issues) 中提交问题
+- 🐛 **报告 Bug**：在 [Issues](https://github.com/hoolhub2-afk/xiaomusic/issues) 中提交问题
 - 💡 **功能建议**：分享你的想法和建议
 - 📝 **改进文档**：帮助完善文档和教程
 - 🎨 **前端美化**：优化 Web 控制台界面
@@ -327,7 +327,7 @@ docker build -t xiaomusic .
 
 ### 👉 更多教程
 
-更多功能见 [📝 文档汇总](https://github.com/hanxi/xiaomusic/issues/211)
+更多功能见 [📝 文档汇总](https://github.com/hoolhub2-afk/xiaomusic/issues/211)
 
 ### 🎨 第三方主题
 
@@ -377,8 +377,8 @@ docker build -t xiaomusic .
 
 ## Star History
 
-[![Star History Chart](https://api.star-history.com/svg?repos=hanxi/xiaomusic&type=Date)](https://star-history.com/#hanxi/xiaomusic&Date)
+[![Star History Chart](https://api.star-history.com/svg?repos=hoolhub2-afk/xiaomusic&type=Date)](https://star-history.com/#hoolhub2-afk/xiaomusic&Date)
 
 ## License
 
-[MIT](https://github.com/hanxi/xiaomusic/blob/main/LICENSE) License © 2024 涵曦
+[MIT](https://github.com/hoolhub2-afk/xiaomusic/blob/main/LICENSE) License © 2024 涵曦

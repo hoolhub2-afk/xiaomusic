@@ -34,7 +34,7 @@ readme = "README.md"
 license = {text = "MIT"}
 
 [project.urls]
-Homepage = "https://github.com/hanxi/xiaomusic"
+Homepage = "https://github.com/hoolhub2-afk/xiaomusic"
 
 [project.scripts]
 xiaomusic = "xiaomusic.cli:main"
