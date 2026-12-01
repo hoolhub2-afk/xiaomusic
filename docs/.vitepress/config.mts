@@ -54,7 +54,7 @@ export default async ({ mode }) => {
           titleFromFile: true,
         }),
         GitHubIssuesPlugin({
-          repo: 'ghcr.io/hoolhub2-afk/xiaomusic:latest',
+          repo: 'hoolhub2-afk/xiaomusic',
           token: env.VITE_GITHUB_ISSUES_TOKEN,
           replaceRules: [
             {

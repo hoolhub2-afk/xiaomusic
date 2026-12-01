@@ -26,8 +26,9 @@ async function fetchAllIssues(repo: string, token: string): Promise<any[]> {
 
   while (true) {
     try {
+      const headers = token ? { Authorization: `token ${token}` } : {};
       const response = await axios.get(`https://api.github.com/repos/${repo}/issues`, {
-        headers: { Authorization: `token ${token}` },
+        headers,
         params: { page, per_page: 100 },
       });
 
@@ -56,10 +57,11 @@ async function fetchIssueComments(repo: string, issueNumber: number, token: stri
 
   while (attempt < maxRetries) {
     try {
+      const headers = token ? { Authorization: `token ${token}` } : {};
       const res = await axios.get(
         `https://api.github.com/repos/${repo}/issues/${issueNumber}/comments`,
         {
-          headers: { Authorization: `token ${token}` },
+          headers,
           params: { page, per_page: 100 },
         }
       );
@@ -130,6 +132,11 @@ export default function GitHubIssuesPlugin(options: GitHubIssuesPluginOptions): 
       try {
         const issues = await fetchAllIssues(repo, token);
         console.log(`✅ 成功获取 Issue 数量：${issues.length}`);
+
+        if (issues.length === 0) {
+          console.warn('⚠️ 未获取到 Issue，保留现有 docs/issues 内容，避免构建失败');
+          return;
+        }
 
         const issuesDir = path.join(process.cwd(), 'issues');
         clearDirectory(issuesDir);
