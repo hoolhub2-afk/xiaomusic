@@ -283,6 +283,8 @@ async def simulate_token_expire():
 @router.get("/latestversion")
 async def latest_version():
     """获取最新版本"""
+    if not config.check_update:
+        return {"ret": "Update check disabled", "version": __version__}
     version = await get_latest_version("xiaomusic")
     if version:
         return {"ret": "OK", "version": version}
@@ -295,7 +297,7 @@ async def updateversion(version: str = "", lite: bool = True):
     """更新版本"""
     import asyncio
 
-    ret = await update_version(version, lite)
+    ret = await update_version(config, version, lite)
     if ret != "OK":
         return {"ret": ret}
 

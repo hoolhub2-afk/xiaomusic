@@ -33,10 +33,11 @@ class PluginRunner {
                 if (line.trim() === '') continue;
                 try {
                     const message = JSON.parse(line.trim());
-                    console.log(`[JS_PLUGIN_RUNNER] Raw message received: ${line.trim()}`);
+                    // 注意：stdout 是协议通道，只能输出响应 JSON。
+                    // 这里不要打印原始消息，否则会把插件源码整段写进日志。
                     this.handleMessage(message);
                 } catch (error) {
-                    console.error(`[JS_PLUGIN_RUNNER] Failed to parse message: ${line.trim()}`);
+                    console.error(`[JS_PLUGIN_RUNNER] Failed to parse message: ${line.trim().slice(0, 200)}`);
                     console.error(`[JS_PLUGIN_RUNNER] Error: ${error.message}`);
                     this.sendResponse('unknown', {
                         success: false,
@@ -59,7 +60,6 @@ class PluginRunner {
             let result;
             switch (action) {
                 case 'load':
-                    console.log(`[JS_PLUGIN_RUNNER] Loading plugin: ${message.name}`);
                     result = this.loadPlugin(message.name, message.code);
                     break;
                 case 'search':
@@ -96,7 +96,6 @@ class PluginRunner {
                     result = await this.getTopListDetail(message.pluginName, message.topListItem, message.page);
                     break;
                 case 'unload':
-                    console.log(`[JS_PLUGIN_RUNNER] Unloading plugin: ${message.name}`);
                     result = this.unloadPlugin(message.name);
                     break;
                 default:

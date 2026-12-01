@@ -103,7 +103,9 @@ ipython_config.py
 
 # pdm
 #   Similar to Pipfile.lock, it is generally recommended to include pdm.lock in version control.
+# 自维护：纳入锁文件以保证依赖可复现
 pdm.lock
+!pdm.lock
 #   pdm stores project-wide configurations in .pdm.toml, but it is recommended to not include it
 #   in version control.
 #   https://pdm.fming.dev/#use-with-ide
@@ -174,3 +176,6 @@ node_modules
 reference/
 .aone_copilot/
 .idea/
+
+# AI 工具工作目录（本地记忆，不入库）
+.workbuddy-ai/

@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import logging
 import secrets
 import time
 
@@ -19,10 +20,11 @@ from xiaomusic.api.dependencies import (
 )
 
 router = APIRouter()
+logger = logging.getLogger(__name__)
 
 # JWT 配置
-# 使用固定的 secret 避免重启后 token 失效
-# 在生产环境中应该从环境变量或配置文件读取
+# secret 在进程启动时随机生成；token 只有 5 分钟有效期，重启后旧 token 自然失效。
+# 如需跨重启保持 token 有效，应改为从环境变量或配置文件读取稳定 secret。
 JWT_SECRET = secrets.token_urlsafe(32)
 JWT_ALGORITHM = "HS256"
 JWT_EXPIRE_SECONDS = 60 * 5  # 5 分钟有效期（足够前端连接和重连）
@@ -94,7 +96,7 @@ async def ws_playingmusic(websocket: WebSocket):
     except jwt.InvalidTokenError:
         await websocket.close(code=1008, reason="Invalid token")
     except WebSocketDisconnect:
-        print(f"WebSocket disconnected: {did}")
+        logger.info("WebSocket disconnected: %s", did)
     except Exception as e:
-        print(f"Error: {e}")
+        logger.exception("WebSocket error: %s", e)
         await websocket.close()

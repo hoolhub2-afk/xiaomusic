@@ -1,13 +1,10 @@
 # XiaoMusic: 无限听歌，解放小爱音箱
 
 > [!IMPORTANT]
-> **📢 项目停止维护通知**
+> **本项目已进入自维护状态**
 >
-> 因个人精力有限，需将重心转移到其他项目，本项目将停止维护，不再接受新功能开发与 bug 修复，已有 issue 与 PR 也不再处理。
->
-> 后续推荐使用社区接力项目：**[songloft-org/songloft](https://github.com/songloft-org/songloft)**，欢迎大家迁移、参与共建。
->
-> 衷心感谢一路以来所有用户的支持与陪伴 ❤️
+> 当前分支由本地/团队自行维护，不再跟随上游仓库更新。功能、兼容性与配置请以本仓库代码和文档为准。
+> 在线升级、统计上报与错误上报默认关闭，避免误连上游服务或覆盖本地改动。
 
 [![GitHub License](https://img.shields.io/github/license/hanxi/xiaomusic)](https://github.com/hanxi/xiaomusic)
 [![Docker Image Version](https://img.shields.io/docker/v/hanxi/xiaomusic?sort=semver&label=docker%20image)](https://hub.docker.com/r/hanxi/xiaomusic)

@@ -4,6 +4,7 @@
 """
 
 import json
+import os
 from dataclasses import asdict
 
 
@@ -45,20 +46,25 @@ class ConfigManager:
             self.log.warning(f"The file {filename} contains invalid JSON.")
             return None
         except Exception as e:
-            self.log.exception(f"Execption {e}")
+            self.log.exception(f"Exception {e}")
             return None
 
     def do_saveconfig(self, data):
         """配置文件落地
 
-        将配置数据写入文件。
+        将配置数据写入文件。先写临时文件再原子替换，避免写入过程中断电
+        或崩溃导致 setting.json 被截断。
 
         Args:
             data: 要保存的配置数据（字典格式）
         """
         filename = self.config.getsettingfile()
-        with open(filename, "w", encoding="utf-8") as f:
+        tmp_filename = f"{filename}.tmp"
+        with open(tmp_filename, "w", encoding="utf-8") as f:
             json.dump(data, f, ensure_ascii=False, indent=2)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp_filename, filename)
         self.log.info(f"Configuration saved to {filename}")
 
     def save_cur_config(self, devices):

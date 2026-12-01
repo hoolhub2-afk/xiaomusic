@@ -84,7 +84,7 @@ async def do_cmd(data: DidCmd):
             task = asyncio.create_task(xiaomusic.do_check_cmd(did=did, query=cmd))
             xiaomusic.append_running_task(task)
         except Exception as e:
-            log.warning(f"Execption {e}")
+            log.warning(f"Exception {e}")
         return {"ret": "OK"}
     return {"ret": "Unknow cmd"}
 
@@ -130,5 +130,5 @@ async def stop(data: Did):
     try:
         await xiaomusic.stop(did, "notts")
     except Exception as e:
-        log.warning(f"Execption {e}")
+        log.warning(f"Exception {e}")
     return {"ret": "OK"}

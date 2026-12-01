@@ -22,18 +22,26 @@ LOGO = r"""
 """
 
 
-sentry_sdk.init(
-    dsn="https://ffe4962642d04b29afe62ebd1a065231@glitchtip.hanxi.cc/1",
-    integrations=[
-        AsyncioIntegration(),
-        LoggingIntegration(
-            level=logging.WARNING,
-            event_level=logging.ERROR,
-        ),
-    ],
-    # debug=True,
-)
-ignore_logger("miservice")
+sentry_sdk_ready = False
+
+
+def setup_sentry(dsn: str):
+    """按需初始化 Sentry：未配置 DSN 时完全不上报"""
+    global sentry_sdk_ready
+    if sentry_sdk_ready or not dsn:
+        return
+    sentry_sdk.init(
+        dsn=dsn,
+        integrations=[
+            AsyncioIntegration(),
+            LoggingIntegration(
+                level=logging.WARNING,
+                event_level=logging.ERROR,
+            ),
+        ],
+    )
+    ignore_logger("miservice")
+    sentry_sdk_ready = True
 
 
 def main():
@@ -101,6 +109,8 @@ def main():
 
     options = parser.parse_args()
     config = Config.from_options(options)
+
+    setup_sentry(config.sentry_dsn)
 
     # 自定义过滤器，过滤掉关闭时的 CancelledError
     class CancelledErrorFilter(logging.Filter):
@@ -176,12 +186,12 @@ def main():
 
     try:
         filename = config.getsettingfile()
-        if not os.path.exists(filename):
+        if os.path.exists(filename):
             with open(filename, encoding="utf-8") as f:
                 data = json.loads(f.read())
                 config.update_config(data)
     except Exception as e:
-        print(f"Execption {e}")
+        print(f"Exception {e}")
 
     import asyncio
 

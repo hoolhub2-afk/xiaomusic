@@ -5,13 +5,9 @@
 
 import asyncio
 import base64
-import ipaddress
 import json
-import socket
 import uuid
 from urllib.parse import urljoin, urlparse
-
-import aiohttp
 
 from xiaomusic.const import PLAY_TYPE_ALL
 
@@ -1380,7 +1376,11 @@ class OnlineMusicService:
             dict: 搜索结果
         """
         try:
-            results = self.js_plugin_manager.search(plugin, keyword, page, limit)
+            # 插件调用是同步阻塞的（内部 time.sleep 轮询 Node 响应），
+            # 必须放到线程池，避免卡住事件循环
+            results = await asyncio.to_thread(
+                self.js_plugin_manager.search, plugin, keyword, page, limit
+            )
 
             # 额外检查 resources 字段
             data_list = results.get("data", [])
@@ -1404,7 +1404,9 @@ class OnlineMusicService:
     async def _search_plugin_task(self, plugin_name, keyword, page, limit):
         """单个插件搜索任务"""
         try:
-            return self.js_plugin_manager.search(plugin_name, keyword, page, limit)
+            return await asyncio.to_thread(
+                self.js_plugin_manager.search, plugin_name, keyword, page, limit
+            )
         except Exception as e:
             # 直接抛出异常，让 asyncio.gather 处理
             raise e
@@ -1596,8 +1598,10 @@ class OnlineMusicService:
             return {"success": False, "error": f"Plugin {plugin_name} not enabled"}
         try:
             # 调用插件方法，传递额外参数
-            result = getattr(self.js_plugin_manager, method_name)(
-                plugin_name, music_item, **kwargs
+            # 同步阻塞调用，放到线程池执行
+            plugin_method = getattr(self.js_plugin_manager, method_name)
+            result = await asyncio.to_thread(
+                plugin_method, plugin_name, music_item, **kwargs
             )
             if (
                 not result
@@ -1620,74 +1624,3 @@ class OnlineMusicService:
             self.log.error(f"Plugin {plugin_name} {method_name} failed: {e}")
             return {"success": False, "error": str(e)}
 
-    @staticmethod
-    async def _make_request_with_validation(
-        url: str, timeout: int, convert_m4s: bool = False
-    ) -> str:
-        """
-        通用的URL请求和验证方法
-
-        Args:
-            url (str): 原始音乐URL
-            timeout (int): 请求超时时间(秒)
-
-        Returns:
-            str: 最终的真实播放URL，如果代理不成功则返回原始URL
-        """
-
-        # 内部辅助函数：检查主机解析到的IP是否安全，防止访问内网/本地地址
-        def _is_safe_hostname(parsed) -> bool:
-            hostname = parsed.hostname
-            if not hostname:
-                return False
-            try:
-                # 解析主机名对应的所有地址
-                addrinfo_list = socket.getaddrinfo(hostname, None)
-            except Exception:
-                return False
-            for family, _, _, _, sockaddr in addrinfo_list:
-                ip_str = (
-                    sockaddr[0] if family in (socket.AF_INET, socket.AF_INET6) else None
-                )
-                if not ip_str:
-                    continue
-                try:
-                    ip_obj = ipaddress.ip_address(ip_str)
-                except ValueError:
-                    return False
-                # 拒绝内网、回环、链路本地、多播和保留地址
-                if (
-                    ip_obj.is_private
-                    or ip_obj.is_loopback
-                    or ip_obj.is_link_local
-                    or ip_obj.is_multicast
-                    or ip_obj.is_reserved
-                ):
-                    return False
-            return True
-
-        try:
-            # 验证URL格式
-            parsed_url = urlparse(url)
-            if not parsed_url.scheme or not parsed_url.netloc:
-                return url  # 返回原始URL
-            # 仅允许 http/https
-            if parsed_url.scheme not in ("http", "https"):
-                return url  # 返回原始URL
-            # 检查主机是否安全，防止SSRF到内网
-            if not _is_safe_hostname(parsed_url):
-                return url  # 返回原始URL
-
-            # 创建aiohttp客户端会话
-            async with aiohttp.ClientSession() as session:
-                # 发送HEAD请求跟随重定向
-                async with session.head(
-                    url,
-                    allow_redirects=True,
-                    timeout=aiohttp.ClientTimeout(total=timeout),
-                ) as response:
-                    # 获取最终重定向后的URL
-                    final_url = str(response.url)
-                    return final_url
-        except Exception:
-            return url  # 返回原始URL

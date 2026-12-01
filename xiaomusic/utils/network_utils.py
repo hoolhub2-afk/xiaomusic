@@ -3,8 +3,10 @@
 
 import asyncio
 import hashlib
+import ipaddress
 import logging
 import os
+import socket
 import time
 from collections import OrderedDict
 from pathlib import Path
@@ -18,6 +20,62 @@ import aiohttp
 import edge_tts
 
 log = logging.getLogger(__package__)
+
+
+def is_safe_outbound_url(url: str, allowed_netlocs=None) -> bool:
+    """判断出站 URL 是否安全，用于阻断 SSRF。
+
+    规则：
+    1. 只允许 http / https
+    2. 命中 allowed_netlocs（自身服务地址或用户显式放行的地址）直接放行
+    3. 其余域名解析所有 A/AAAA 记录，任一落在私有网段、回环、链路本地、
+       多播或保留地址即拒绝
+
+    Args:
+        url: 待检查的 URL
+        allowed_netlocs: 允许的 netloc 集合，形如 {"192.168.1.2:58090"}
+
+    Returns:
+        bool: True 表示可以出站
+    """
+    if not url:
+        return False
+
+    parsed = urlparse(url)
+    if parsed.scheme not in ("http", "https"):
+        return False
+    if not parsed.netloc:
+        return False
+
+    if allowed_netlocs and parsed.netloc in allowed_netlocs:
+        return True
+
+    hostname = parsed.hostname
+    if not hostname:
+        return False
+
+    try:
+        addrinfo_list = socket.getaddrinfo(hostname, None)
+    except Exception:
+        return False
+
+    for family, _, _, _, sockaddr in addrinfo_list:
+        if family not in (socket.AF_INET, socket.AF_INET6):
+            continue
+        try:
+            ip_obj = ipaddress.ip_address(sockaddr[0])
+        except ValueError:
+            return False
+        if (
+            ip_obj.is_private
+            or ip_obj.is_loopback
+            or ip_obj.is_link_local
+            or ip_obj.is_multicast
+            or ip_obj.is_reserved
+        ):
+            return False
+
+    return True
 
 
 async def downloadfile(url: str) -> str:

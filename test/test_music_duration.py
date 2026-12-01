@@ -5,7 +5,7 @@ from xiaomusic.utils.file_utils import traverse_music_directory
 from xiaomusic.utils.music_utils import get_local_music_duration
 
 
-async def test_one_music(filename):
+async def manual_test_one_music(filename):
     # 获取播放时长
     duration = await get_local_music_duration(filename)
     sec = math.ceil(duration)

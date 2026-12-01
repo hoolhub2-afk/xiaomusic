@@ -13,7 +13,7 @@ from xiaomusic.utils.music_utils import extract_audio_metadata
 # lyrics 歌词
 
 
-async def test_one_music(filename):
+async def manual_test_one_music(filename):
     # 获取播放时长
     try:
         metadata = extract_audio_metadata(filename, "cache/picture_cache")

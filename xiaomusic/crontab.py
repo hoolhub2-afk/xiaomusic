@@ -172,7 +172,7 @@ class Crontab:
     # 重新初始化
     def add_job_reinit(self, expression, xiaomusic, did, arg1, **kwargs):
         async def job():
-            xiaomusic.reinit()
+            await xiaomusic.reinit()
 
         self.add_job(expression, job)
 
@@ -199,7 +199,7 @@ class Crontab:
             try:
                 job.remove()
             except Exception as e:
-                self.log.exception(f"Execption {e}")
+                self.log.exception(f"Exception {e}")
 
     # 重新加载计划任务
     def reload_config(self, xiaomusic):
@@ -215,7 +215,7 @@ class Crontab:
                 self.add_job_cron(xiaomusic, cron)
             self.log.info("crontab reload_config ok")
         except Exception as e:
-            self.log.exception(f"Execption {e}")
+            self.log.exception(f"Exception {e}")
 
         # 添加定时清理临时文件任务
         if xiaomusic.config.enable_auto_clean_temp:

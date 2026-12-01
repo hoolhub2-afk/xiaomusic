@@ -35,18 +35,34 @@ from xiaomusic.utils.network_utils import MusicUrlCache
 from xiaomusic.utils.system_utils import try_add_access_control_param
 from xiaomusic.utils.text_utils import custom_sort_key, find_best_match, fuzzyfinder
 
+# yt-dlp 解析 B 站页面时的超时（秒），避免子进程卡死拖垮整个播放流程
+YTDLP_RESOLVE_TIMEOUT = 15
+
 # 短 token 缓存，避免长 URL 超出小爱音箱固件限制
-_proxy_token_cache: dict = {}  # token -> (origin_url, is_radio)
+# 加 TTL + 容量上限，避免长期运行内存单调增长
+_PROXY_TOKEN_MAX = 3000
+_PROXY_TOKEN_TTL_SEC = 12 * 3600
+_proxy_token_cache: OrderedDict = OrderedDict()  # token -> (origin_url, is_radio, ts)
 
 
 def set_proxy_token(token: str, origin_url: str, is_radio: bool) -> None:
     """存储 token -> (origin_url, is_radio) 映射"""
-    _proxy_token_cache[token] = (origin_url, bool(is_radio))
+    _proxy_token_cache[token] = (origin_url, bool(is_radio), time.time())
+    _proxy_token_cache.move_to_end(token)
+    while len(_proxy_token_cache) > _PROXY_TOKEN_MAX:
+        _proxy_token_cache.popitem(last=False)
 
 
 def get_proxy_token(token: str):
-    """查询 token 对应的 (origin_url, is_radio)，不存在返回 None"""
-    return _proxy_token_cache.get(token)
+    """查询 token 对应的 (origin_url, is_radio)，不存在或已过期返回 None"""
+    item = _proxy_token_cache.get(token)
+    if not item:
+        return None
+    origin_url, is_radio, created_at = item
+    if time.time() - created_at > _PROXY_TOKEN_TTL_SEC:
+        _proxy_token_cache.pop(token, None)
+        return None
+    return origin_url, is_radio
 
 
 class MusicLibrary:
@@ -97,6 +113,9 @@ class MusicLibrary:
 
         # URL处理相关
         self.url_cache = MusicUrlCache()  # URL缓存
+
+        # 歌单版本号：每次重建歌单自增，供设备侧判断是否需要重建播放列表
+        self.music_list_version = 0
 
     def gen_all_music_list(self):
         """生成所有音乐列表
@@ -164,7 +183,7 @@ class MusicLibrary:
             # NOTE: 函数内会更新 self.all_music, self.music_list；重建 self._all_radio
             self._append_music_list()
         except Exception as e:
-            self.log.exception(f"Execption {e}")
+            self.log.exception(f"Exception {e}")
 
         # 全部，所有歌曲（排除电台）
         self.music_list["全部"] = list(self.all_music.keys())
@@ -196,6 +215,9 @@ class MusicLibrary:
 
         # all_music 更新，重建 tag（仅在事件循环启动后才会执行）
         self.try_gen_all_music_tag()
+
+        # 歌单重建完成，版本号自增，通知设备侧重建播放列表
+        self.music_list_version += 1
 
     def _append_music_list(self):
         """给歌单里补充网络歌单"""
@@ -239,7 +261,7 @@ class MusicLibrary:
             if self._all_radio:
                 self.music_list["所有电台"] = list(self._all_radio.keys())
         except Exception as e:
-            self.log.exception(f"Execption {e}")
+            self.log.exception(f"Exception {e}")
 
     def refresh_custom_play_list(self):
         """刷新自定义歌单"""
@@ -263,7 +285,7 @@ class MusicLibrary:
             for k, v in custom_play_list.items():
                 self.music_list[k] = list(v)
         except Exception as e:
-            self.log.exception(f"Execption {e}")
+            self.log.exception(f"Exception {e}")
 
     def _is_reserved_playlist_name(self, name):
         """判断是否与系统/目录歌单冲突（自定义歌单不可占用）"""
@@ -1031,7 +1053,7 @@ class MusicLibrary:
             else:
                 self.log.info("加载：tag cache 未启用")
         except Exception as e:
-            self.log.exception(f"Execption {e}")
+            self.log.exception(f"Exception {e}")
 
         return tag_cache
 
@@ -1260,7 +1282,19 @@ class MusicLibrary:
                     stdout=asyncio.subprocess.PIPE,
                     stderr=asyncio.subprocess.PIPE,
                 )
-                stdout, stderr = await proc.communicate()
+                try:
+                    stdout, stderr = await asyncio.wait_for(
+                        proc.communicate(), timeout=YTDLP_RESOLVE_TIMEOUT
+                    )
+                except asyncio.TimeoutError:
+                    # 无超时保护会让 _playmusic 永久挂起，进而卡死整个设备
+                    proc.kill()
+                    await proc.wait()
+                    self.log.warning(
+                        f"resolve bilibili page url timeout({YTDLP_RESOLVE_TIMEOUT}s), "
+                        f"killed yt-dlp. name:{name}, page_url:{url}"
+                    )
+                    stdout, stderr = b"", b"timeout"
                 lines = [
                     line.strip()
                     for line in stdout.decode(errors="replace").splitlines()

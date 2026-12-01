@@ -71,7 +71,7 @@ class CommandHandler:
             await func(did=did, arg1=oparg)
 
         except Exception as e:
-            self.log.exception(f"Execption {e}")
+            self.log.exception(f"Exception {e}")
 
     def match_cmd(self, device, query, ctrl_panel):
         """匹配命令

@@ -50,6 +50,7 @@ lint = [
 ]
 dev = [
     "commitizen>=3.27.0",
+    "pytest>=8.0",
 ]
 [tool.ruff]
 lint.select = [

@@ -97,17 +97,9 @@ async def search_online_playlist_detail(
 
 @router.get("/api/proxy/real-url")
 async def get_real_music_url(url: str = Query(..., description="原始url")):
-    """通过服务端代理获取真实的URL，不止是音频url,可能还有图片url"""
-    try:
-        # 获取真实的URL
-        real_url = await xiaomusic.get_real_url_of_openapi(url)
-        # 直接重定向到真实URL
-        return RedirectResponse(url=real_url)
-
-    except Exception as e:
-        log.error(f"获取真实URL失败: {e}")
-        # 如果代理获取失败，重定向到原始URL
-        return RedirectResponse(url=url)
+    """兼容旧接口：不再做服务端跳转解析，直接重定向到原始 URL。"""
+    log.warning("/api/proxy/real-url 已废弃跳转解析，回退到原始 URL: %s", url)
+    return RedirectResponse(url=url)
 
 
 @router.get("/api/proxy/plugin-url")

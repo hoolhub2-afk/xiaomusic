@@ -16,6 +16,8 @@ from aiohttp import ClientSession, ClientTimeout
 from xiaomusic.const import GET_ASK_BY_MINA, LATEST_ASK_API
 
 REINIT_COOLDOWN_SEC = 60
+# 轮询任务异常退出后的重启延迟（秒）
+POLL_RESTART_DELAY_SEC = 5
 
 
 class ConversationPoller:
@@ -71,6 +73,24 @@ class ConversationPoller:
             task = asyncio.create_task(self.poll_latest_ask(session))
             assert task is not None  # to keep the reference to task, do not remove this
 
+            async def _watch_polling_task():
+                """看门狗：轮询协程异常退出时自动重启，避免语音控制静默失效"""
+                nonlocal task
+                while True:
+                    await asyncio.sleep(5)
+                    if task.done() and not task.cancelled():
+                        exc = task.exception()
+                        self.log.error(
+                            f"轮询任务已退出，将在 {POLL_RESTART_DELAY_SEC} 秒后自动重启。"
+                            f"原因: {exc}"
+                        )
+                        await asyncio.sleep(POLL_RESTART_DELAY_SEC)
+                        task = asyncio.create_task(self.poll_latest_ask(session))
+                        self.log.info("轮询任务已重启")
+
+            watchdog_task = asyncio.create_task(_watch_polling_task())
+            assert watchdog_task is not None
+
             try:
                 while True:
                     self.polling_event.set()
@@ -91,9 +111,10 @@ class ConversationPoller:
                         self.log.debug(f"query:{query} did:{did} answer:{answer}")
             except asyncio.CancelledError:
                 self.log.info("Conversation loop cancelled, cleaning up...")
+                watchdog_task.cancel()
                 task.cancel()
                 try:
-                    await task
+                    await asyncio.gather(watchdog_task, task, return_exceptions=True)
                 except asyncio.CancelledError:
                     pass
                 raise
@@ -136,7 +157,7 @@ class ConversationPoller:
                         tasks.append(
                             self.get_latest_ask_from_xiaoai(session, device_id)
                         )
-                await asyncio.gather(*tasks)
+                await asyncio.gather(*tasks, return_exceptions=True)
 
                 start = time.perf_counter()
                 await self.polling_event.wait()
@@ -178,13 +199,13 @@ class ConversationPoller:
                 return None
 
             except Exception as e:
-                self.log.warning(f"Execption {e}")
+                self.log.warning(f"Exception {e}")
                 continue
 
             try:
                 data = await r.json()
             except Exception as e:
-                self.log.warning(f"Execption {e}")
+                self.log.warning(f"Exception {e}")
                 if i == 2:
                     self.log.info("Maybe outof date trying to re init it")
                     await self._try_reinit("JSON解析失败")
@@ -264,7 +285,16 @@ class ConversationPoller:
         did = self.device_manager.get_did(device_id)
         self.log.debug(f"_get_last_query device_id:{device_id} did:{did} data:{data}")
         if d := data.get("data"):
-            records = json.loads(d).get("records")
+            try:
+                records = json.loads(d).get("records")
+            except (TypeError, ValueError) as e:
+                # 上游返回非 JSON（接口改版、风控页、空串）时不能让异常冒泡，
+                # 否则整个轮询协程会退出，语音控制静默失效
+                self.log.warning(
+                    f"_get_last_query 解析 data 失败，跳过本次记录: {e} "
+                    f"raw={str(d)[:200]}"
+                )
+                return
             if not records:
                 return
             last_record = records[0]

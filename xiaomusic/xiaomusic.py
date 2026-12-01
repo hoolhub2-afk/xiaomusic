@@ -241,7 +241,12 @@ class XiaoMusic:
 
     def _on_file_change(self):
         self.log.info("检测到目录音乐文件变化，正在刷新歌曲列表。")
-        self.music_library.gen_all_music_list()
+        loop = asyncio.get_running_loop()
+        loop.create_task(self._refresh_music_list_async())
+
+    async def _refresh_music_list_async(self):
+        """后台刷新歌曲列表，避免同步扫描阻塞事件循环"""
+        await asyncio.to_thread(self.music_library.gen_all_music_list)
         # 更新每个设备的歌单
         self.update_all_playlist()
 
@@ -334,7 +339,8 @@ class XiaoMusic:
 
     # 口令:刷新列表
     async def gen_music_list(self, **kwargs):
-        self.music_library.gen_all_music_list()
+        # 目录扫描是同步 IO，放到线程池，避免阻塞事件循环
+        await asyncio.to_thread(self.music_library.gen_all_music_list)
         self.update_all_playlist()
         self.log.info("gen_music_list ok")
 
@@ -372,7 +378,7 @@ class XiaoMusic:
         except OSError:
             self.log.error(f"del ${filename} failed")
         # 重新生成音乐列表
-        self.music_library.gen_all_music_list()
+        await asyncio.to_thread(self.music_library.gen_all_music_list)
         self.update_all_playlist()
 
     # ===========================在线搜索函数================================
@@ -406,11 +412,6 @@ class XiaoMusic:
             id=id, plugin=plugin, api_type=api_type, **kwargs
         )
 
-    @staticmethod
-    async def get_real_url_of_openapi(url: str, timeout: int = 10) -> str:
-        """委托给 OnlineMusicService 的静态方法"""
-        return await OnlineMusicService.get_real_url_of_openapi(url, timeout)
-
     # 调用MusicFree插件获取歌曲列表（委托给 online_music_service）
     async def get_music_list_mf(
         self, plugin="all", keyword="", artist="", page=1, limit=20, **kwargs
@@ -424,6 +425,11 @@ class XiaoMusic:
     async def get_media_lyric(self, music_item):
         """委托给 online_music_service"""
         return await self.online_music_service.get_media_lyric(music_item)
+
+    # 生成插件源代理 URL（委托给 online_music_service）
+    def get_plugin_proxy_url(self, data):
+        """委托给 online_music_service"""
+        return self.online_music_service._get_plugin_proxy_url(data)
 
     # 在线搜索歌手，添加歌手歌单并播放
     async def search_singer_play(self, did, search_key, name):
@@ -696,7 +702,7 @@ class XiaoMusic:
             handler.close()
         self.setup_logger()
         await self.auth_manager.init_all_data()
-        self.music_library.gen_all_music_list()
+        await asyncio.to_thread(self.music_library.gen_all_music_list)
         self.update_all_playlist()
 
         debug_config = deepcopy_data_no_sensitive_info(self.config)

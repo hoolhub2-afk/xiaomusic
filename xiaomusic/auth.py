@@ -341,6 +341,7 @@ class AuthManager:
             mi_dids = self.config.mi_did.split(",")
             hardware_data = await self.mina_service.device_list()
             devices = {}
+            self._cur_did = None
             for h in hardware_data:
                 device_id = h.get("deviceID", "")
                 hardware = h.get("hardware", "")
@@ -352,7 +353,8 @@ class AuthManager:
                     if not mi_dids or not mi_dids[0] or (did in mi_dids):
                         device = self.config.devices.get(did, Device())
                         device.did = did
-                        self._cur_did = did
+                        if self._cur_did is None:
+                            self._cur_did = did
                         device.device_id = device_id
                         device.hardware = hardware
                         device.name = name

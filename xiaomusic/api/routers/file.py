@@ -48,6 +48,7 @@ from xiaomusic.utils.network_utils import (
     download_one_music,
     download_playlist,
     downloadfile,
+    is_safe_outbound_url,
 )
 from xiaomusic.utils.system_utils import try_add_access_control_param
 
@@ -55,6 +56,23 @@ router = APIRouter()
 
 # 下载任务状态管理
 download_tasks = {}  # {task_id: {"total": 总数, "completed": 已完成数, "status": "pending|downloading|paused|stopped|completed|failed", "current_song": "当前歌曲名", "process": 进程对象}}
+
+# 已完成任务最多保留的条数，避免长期运行后内存单调增长
+DOWNLOAD_TASKS_MAX = 100
+DOWNLOAD_TASK_FINISHED_STATES = ("completed", "failed", "stopped")
+
+
+def prune_download_tasks():
+    """清理最旧的已完成任务，把任务表控制在 DOWNLOAD_TASKS_MAX 以内"""
+    overflow = len(download_tasks) - DOWNLOAD_TASKS_MAX
+    if overflow <= 0:
+        return
+    for task_id, task in list(download_tasks.items()):
+        if overflow <= 0:
+            break
+        if task.get("status") in DOWNLOAD_TASK_FINISHED_STATES:
+            download_tasks.pop(task_id, None)
+            overflow -= 1
 
 
 async def monitor_download_progress(task_id: str, dirname: str):
@@ -278,7 +296,7 @@ async def downloadjson(data: UrlInfo, Verifcation=Depends(verification)):
         ret = "OK"
         content = await downloadfile(url)
     except Exception as e:
-        log.exception(f"Execption {e}")
+        log.exception(f"Exception {e}")
         ret = "Download JSON file failed."
     return {
         "ret": ret,
@@ -302,6 +320,7 @@ async def downloadplaylist(data: DownloadPlayList, Verifcation=Depends(verificat
             "task_type": "playlist",  # 标记任务类型
             "created_at": asyncio.get_event_loop().time(),
         }
+        prune_download_tasks()
 
         bili_fav_list = await check_bili_fav_list(data.url)
         download_proc_list = []
@@ -352,24 +371,29 @@ async def downloadplaylist(data: DownloadPlayList, Verifcation=Depends(verificat
                 }
 
                 log.info("Getting playlist count via yt-dlp API...")
-                with yt_dlp.YoutubeDL(ydl_opts) as ydl:
-                    info = ydl.extract_info(data.url, download=False)
 
-                    if info and "entries" in info:
-                        entries = list(info["entries"])
-                        total_count = len(entries)
-                        if total_count > 0:
-                            download_tasks[task_id]["total"] = total_count
-                            log.info(f"✓ Playlist has {total_count} items")
-                        else:
-                            log.warning("Empty playlist")
-                    elif info and "playlist_count" in info:
-                        total_count = info["playlist_count"]
-                        if total_count > 0:
-                            download_tasks[task_id]["total"] = total_count
-                            log.info(f"✓ Playlist has {total_count} items")
+                def _extract_playlist_info():
+                    with yt_dlp.YoutubeDL(ydl_opts) as ydl:
+                        return ydl.extract_info(data.url, download=False)
+
+                # 同步阻塞调用，放到线程池避免卡住事件循环
+                info = await asyncio.to_thread(_extract_playlist_info)
+
+                if info and "entries" in info:
+                    entries = list(info["entries"])
+                    total_count = len(entries)
+                    if total_count > 0:
+                        download_tasks[task_id]["total"] = total_count
+                        log.info(f"✓ Playlist has {total_count} items")
                     else:
-                        log.warning("Could not determine playlist size")
+                        log.warning("Empty playlist")
+                elif info and "playlist_count" in info:
+                    total_count = info["playlist_count"]
+                    if total_count > 0:
+                        download_tasks[task_id]["total"] = total_count
+                        log.info(f"✓ Playlist has {total_count} items")
+                else:
+                    log.warning("Could not determine playlist size")
             except Exception as e:
                 log.warning(
                     f"Error getting playlist count via API: {e} (continuing anyway)"
@@ -447,7 +471,7 @@ async def downloadplaylist(data: DownloadPlayList, Verifcation=Depends(verificat
         asyncio.create_task(check_download_proc())
         return {"ret": "OK", "task_id": task_id}
     except Exception as e:
-        log.exception(f"Execption {e}")
+        log.exception(f"Exception {e}")
         if task_id in download_tasks:
             download_tasks[task_id]["status"] = "failed"
             download_tasks[task_id]["current_song"] = str(e)
@@ -480,6 +504,7 @@ async def downloadonemusic(data: DownloadOneMusic, Verifcation=Depends(verificat
             "task_type": "single",  # 标记任务类型
             "created_at": asyncio.get_event_loop().time(),
         }
+        prune_download_tasks()
 
         pre_all_music_names = set(xiaomusic.music_library.all_music.keys())
         playlist_name = (data.playlist_name or "").strip()
@@ -523,7 +548,10 @@ async def downloadonemusic(data: DownloadOneMusic, Verifcation=Depends(verificat
                     pass
 
                 try:
-                    xiaomusic.music_library.gen_all_music_list()
+                    # 目录扫描是同步 IO，放到线程池避免阻塞事件循环
+                    await asyncio.to_thread(
+                        xiaomusic.music_library.gen_all_music_list
+                    )
                     xiaomusic.update_all_playlist()
                 except Exception as e:
                     log.exception(f"refresh music list failed after download: {e}")
@@ -590,7 +618,7 @@ async def downloadonemusic(data: DownloadOneMusic, Verifcation=Depends(verificat
         asyncio.create_task(check_download_proc())
         return {"ret": "OK", "task_id": task_id}
     except Exception as e:
-        log.exception(f"Execption {e}")
+        log.exception(f"Exception {e}")
         if task_id in download_tasks:
             download_tasks[task_id]["status"] = "failed"
             download_tasks[task_id]["current_song"] = str(e)
@@ -869,7 +897,9 @@ async def restart_download(task_id: str, Verifcation=Depends(verification)):
 
 
 @router.post("/uploadytdlpcookie")
-async def upload_yt_dlp_cookie(file: UploadFile = File(...)):
+async def upload_yt_dlp_cookie(
+    file: UploadFile = File(...), Verifcation=Depends(verification)
+):
     """上传 yt-dlp cookies"""
     with open(config.yt_dlp_cookies_path, "wb") as buffer:
         shutil.copyfileobj(file.file, buffer)
@@ -881,7 +911,11 @@ async def upload_yt_dlp_cookie(file: UploadFile = File(...)):
 
 
 @router.post("/uploadmusic")
-async def upload_music(playlist: str = Form(...), file: UploadFile = File(...)):
+async def upload_music(
+    playlist: str = Form(...),
+    file: UploadFile = File(...),
+    Verifcation=Depends(verification),
+):
     """上传音乐文件到当前播放列表对应的目录"""
     try:
         # 选择目标目录：优先尝试由播放列表中已有歌曲推断目录
@@ -929,7 +963,7 @@ async def upload_music(playlist: str = Form(...), file: UploadFile = File(...)):
 
         # 重新生成音乐列表索引
         try:
-            xiaomusic.music_library.gen_all_music_list()
+            await asyncio.to_thread(xiaomusic.music_library.gen_all_music_list)
         except Exception:
             pass
 
@@ -1153,6 +1187,20 @@ async def _proxy_handler(urlb64: str, is_radio: bool):
         raise HTTPException(
             status_code=400, detail="无效的URL格式"
         ) from invalid_url_exc
+
+    # SSRF 防护：仅允许公网地址，以及自身服务地址 / 用户显式放行的地址
+    allowed_netlocs = {config.get_self_netloc()}
+    extra_hosts = getattr(config, "proxy_allow_hosts", "") or ""
+    for extra_host in extra_hosts.split(","):
+        extra_host = extra_host.strip()
+        if extra_host:
+            allowed_netlocs.add(extra_host)
+    if not is_safe_outbound_url(url, allowed_netlocs=allowed_netlocs):
+        log.warning(
+            f"[proxy:{request_id}] blocked unsafe outbound url={url[:300]} "
+            f"allowed={sorted(allowed_netlocs)}"
+        )
+        raise HTTPException(status_code=400, detail="目标地址不被允许")
 
     # bilibili CDN URL → FFmpeg 转码为 MP3，避免 LX06 固件格式不兼容
     # 使用精确域名后缀匹配，避免 mcdn 等子串误伤其他插件；电台流不走 FFmpeg

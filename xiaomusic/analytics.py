@@ -16,6 +16,7 @@ class Analytics:
     def __init__(self, log, config):
         self.gtag = None
         self.current_date = None
+        self.enabled = False
         self.log = log
         self.config = config
         self.init()
@@ -24,22 +25,37 @@ class Analytics:
         if self.gtag is not None:
             return
 
+        if not self.config.enable_analytics:
+            self.log.info("analytics disabled, skip init")
+            return
+
+        measurement_id = getattr(self.config, "analytics_measurement_id", "")
+        api_secret = getattr(self.config, "analytics_api_secret", "")
+        if not measurement_id or not api_secret:
+            self.log.info("analytics credentials not configured, skip init")
+            return
+
         gtag = GtagMP(
-            api_secret="sVRsf3T9StuWc-ZiWZxDVA",
-            measurement_id="G-Z09NC1K7ZW",
+            api_secret=api_secret,
+            measurement_id=measurement_id,
             client_id="",
         )
         gtag.client_id = gtag.random_client_id()
         gtag.store.set_user_property(name="version", value=__version__)
         self.gtag = gtag
+        self.enabled = True
         self.log.info("analytics init ok")
 
     async def send_startup_event(self):
+        if not self.enabled:
+            return
         event = self.gtag.create_new_event(name="startup")
         event.set_event_param(name="version", value=__version__)
         await self._send(event)
 
     async def send_daily_event(self):
+        if not self.enabled:
+            return
         current_date = datetime.now().strftime("%Y-%m-%d")
         if self.current_date == current_date:
             return
@@ -51,6 +67,8 @@ class Analytics:
         self.current_date = current_date
 
     async def send_play_event(self, name, sec, hardware):
+        if not self.enabled:
+            return
         event = self.gtag.create_new_event(name="play")
         event.set_event_param(name="version", value=__version__)
         truncated_name = name[:MAX_PARAM_LENGTH]
@@ -60,11 +78,10 @@ class Analytics:
         await self._send(event)
 
     async def _send(self, event):
-        if self.config.enable_analytics:
-            # asyncio.create_task(self.post_to_umami(event))
+        if self.enabled and self.config.enable_analytics:
             await self.run_with_cancel(self._google_send, [event])
         else:
-            self.log.info("analytics is disabled, skip sending event")
+            self.log.debug("analytics is disabled, skip sending event")
 
     def _google_send(self, events):
         try:
@@ -111,7 +128,7 @@ class Analytics:
                     self.log.info(f"umami Status: {response.status}")
                     await response.text()
         except Exception as e:
-            self.log.exception(f"Execption {e}")
+            self.log.exception(f"Exception {e}")
 
     def _get_user_agent(self):
         try:

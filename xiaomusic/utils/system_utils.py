@@ -224,17 +224,27 @@ async def restart_xiaomusic() -> int:
     return exit_code
 
 
-async def update_version(version: str, lite: bool = True) -> str:
+async def update_version(config, version: str, lite: bool = True) -> str:
     """
     更新 xiaomusic 版本
 
+    自维护改造：下载地址不再硬编码上游仓库，改为读取 config.update_url_template。
+    未配置时直接禁用在线升级，避免上游安装包覆盖本地改动。
+
     Args:
+        config: 配置对象
         version: 版本号
         lite: 是否使用 lite 版本
 
     Returns:
         结果消息
     """
+    template = getattr(config, "update_url_template", "") or ""
+    if not template:
+        ret = "未配置更新源(XIAOMUSIC_UPDATE_URL)，在线升级已禁用"
+        log.info(ret)
+        return ret
+
     if not is_docker():
         ret = "xiaomusic 更新只能在 docker 中进行"
         log.info(ret)
@@ -246,8 +256,7 @@ async def update_version(version: str, lite: bool = True) -> str:
     if "unknown" in arch:
         log.warning(f"update_version failed: {arch}")
         return arch
-    # https://github.com/hanxi/xiaomusic/releases/download/main/app-amd64-lite.tar.gz
-    url = f"https://gproxy.hanxi.cc/proxy/hanxi/xiaomusic/releases/download/{version}/app-{arch}{lite_tag}.tar.gz"
+    url = template.format(version=version, arch=arch, lite_tag=lite_tag)
     target_directory = "/app"
     return await download_and_extract(url, target_directory)
 

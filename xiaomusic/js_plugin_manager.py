@@ -46,7 +46,7 @@ class JSPluginManager:
         # ... 配置文件相关 ...
         self._config_cache = None
         self._config_cache_time = 0
-        self._config_cache_ttl = 3 * 60  # 缓存有效期5秒，可根据需要调整
+        self._config_cache_ttl = 3 * 60  # 缓存有效期 3 分钟，可根据需要调整
 
         # 自动转换定时任务
         self._auto_convert_task = None

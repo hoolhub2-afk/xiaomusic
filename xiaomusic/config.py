@@ -17,6 +17,15 @@ from xiaomusic.const import (
 from xiaomusic.utils.system_utils import validate_proxy
 
 
+def parse_bool(value) -> bool:
+    """把配置值转换为布尔值，兼容 true/1/yes/on 与 false/0/no/off。"""
+    if isinstance(value, bool):
+        return value
+    if value is None:
+        return False
+    return str(value).strip().lower() in {"true", "1", "yes", "on"}
+
+
 # 默认口令
 def default_key_word_dict():
     return {
@@ -90,7 +99,7 @@ class Config:
     password: str = os.getenv("MI_PASS", "")
     mi_did: str = os.getenv("MI_DID", "")  # 逗号分割支持多设备
     cookie: str = ""
-    verbose: bool = os.getenv("XIAOMUSIC_VERBOSE", "").lower() == "true"
+    verbose: bool = parse_bool(os.getenv("XIAOMUSIC_VERBOSE", ""))
     music_path: str = os.getenv("XIAOMUSIC_MUSIC_PATH", "music")
     temp_path: str = os.getenv("XIAOMUSIC_TEMP_PATH", "music/tmp")
     download_path: str = os.getenv("XIAOMUSIC_DOWNLOAD_PATH", "music/download")
@@ -118,7 +127,7 @@ class Config:
     ignore_tag_dirs: str = os.getenv("XIAOMUSIC_IGNORE_TAG_DIRS", "")
     music_path_depth: int = int(os.getenv("XIAOMUSIC_MUSIC_PATH_DEPTH", "10"))
     disable_httpauth: bool = (
-        os.getenv("XIAOMUSIC_DISABLE_HTTPAUTH", "true").lower() == "true"
+        parse_bool(os.getenv("XIAOMUSIC_DISABLE_HTTPAUTH", "true"))
     )
     httpauth_username: str = os.getenv("XIAOMUSIC_HTTPAUTH_USERNAME", "")
     httpauth_password: str = os.getenv("XIAOMUSIC_HTTPAUTH_PASSWORD", "")
@@ -126,12 +135,12 @@ class Config:
     music_list_json: str = os.getenv("XIAOMUSIC_MUSIC_LIST_JSON", "")
     custom_play_list_json: str = os.getenv("XIAOMUSIC_CUSTOM_PLAY_LIST_JSON", "")
     disable_download: bool = (
-        os.getenv("XIAOMUSIC_DISABLE_DOWNLOAD", "false").lower() == "true"
+        parse_bool(os.getenv("XIAOMUSIC_DISABLE_DOWNLOAD", "false"))
     )
     key_word_dict: dict[str, str] = field(default_factory=default_key_word_dict)
     key_match_order: list[str] = field(default_factory=default_key_match_order)
     use_music_api: bool = (
-        os.getenv("XIAOMUSIC_USE_MUSIC_API", "false").lower() == "true"
+        parse_bool(os.getenv("XIAOMUSIC_USE_MUSIC_API", "false"))
     )
     use_music_audio_id: str = os.getenv(
         "XIAOMUSIC_USE_MUSIC_AUDIO_ID", "436490277987655"
@@ -142,7 +151,7 @@ class Config:
     fuzzy_match_cutoff: float = float(os.getenv("XIAOMUSIC_FUZZY_MATCH_CUTOFF", "0.6"))
     # 开启模糊搜索
     enable_fuzzy_match: bool = (
-        os.getenv("XIAOMUSIC_ENABLE_FUZZY_MATCH", "true").lower() == "true"
+        parse_bool(os.getenv("XIAOMUSIC_ENABLE_FUZZY_MATCH", "true"))
     )
     # 模糊搜索返回的最大结果数量（用于多结果选择功能）
     fuzzy_match_max_results: int = int(
@@ -150,7 +159,7 @@ class Config:
     )
     # 是否开启多结果选择功能（关闭后按 multi_result_action 配置处理）
     enable_multi_result_selection: bool = (
-        os.getenv("XIAOMUSIC_ENABLE_MULTI_RESULT_SELECTION", "true").lower() == "true"
+        parse_bool(os.getenv("XIAOMUSIC_ENABLE_MULTI_RESULT_SELECTION", "true"))
     )
     # 多结果处理方式: random=随机播放, first=从第一个开始播放
     multi_result_action: str = os.getenv("XIAOMUSIC_MULTI_RESULT_ACTION", "random")
@@ -180,42 +189,56 @@ class Config:
         default_factory=default_user_key_word_dict
     )
     enable_force_stop: bool = (
-        os.getenv("XIAOMUSIC_ENABLE_FORCE_STOP", "false").lower() == "true"
+        parse_bool(os.getenv("XIAOMUSIC_ENABLE_FORCE_STOP", "false"))
     )
     devices: dict[str, Device] = field(default_factory=dict)
     group_list: str = os.getenv(
         "XIAOMUSIC_GROUP_LIST", ""
     )  # did1:group_name,did2:group_name
     remove_id3tag: bool = (
-        os.getenv("XIAOMUSIC_REMOVE_ID3TAG", "false").lower() == "true"
+        parse_bool(os.getenv("XIAOMUSIC_REMOVE_ID3TAG", "false"))
     )
-    convert_to_mp3: bool = os.getenv("CONVERT_TO_MP3", "false").lower() == "true"
+    convert_to_mp3: bool = parse_bool(os.getenv("CONVERT_TO_MP3", "false"))
     delay_sec: int = int(os.getenv("XIAOMUSIC_DELAY_SEC", 0))  # 下一首歌延迟播放秒数
-    continue_play: bool = os.getenv("XIAOMUSIC_CONTINUE_PLAY", "true").lower() == "true"
+    continue_play: bool = parse_bool(os.getenv("XIAOMUSIC_CONTINUE_PLAY", "true"))
     # 目录监控配置
     enable_file_watch: bool = (
-        os.getenv("XIAOMUSIC_ENABLE_FILE_WATCH", "false").lower() == "true"
+        parse_bool(os.getenv("XIAOMUSIC_ENABLE_FILE_WATCH", "false"))
     )
     file_watch_debounce: int = int(
         os.getenv("XIAOMUSIC_FILE_WATCH_DEBOUNCE", 10)
     )  # 监控刷新延迟时间(秒)
     pull_ask_sec: int = int(os.getenv("XIAOMUSIC_PULL_ASK_SEC", "1"))
     enable_pull_ask: bool = (
-        os.getenv("XIAOMUSIC_ENABLE_PULL_ASK", "false").lower() == "true"
+        parse_bool(os.getenv("XIAOMUSIC_ENABLE_PULL_ASK", "false"))
     )
     auto_convert: bool = False
     crontab_json: str = os.getenv("XIAOMUSIC_CRONTAB_JSON", "")  # 定时任务
     enable_yt_dlp_cookies: bool = (
-        os.getenv("XIAOMUSIC_ENABLE_YT_DLP_COOKIES", "false").lower() == "true"
+        parse_bool(os.getenv("XIAOMUSIC_ENABLE_YT_DLP_COOKIES", "false"))
     )
     enable_save_tag: bool = (
-        os.getenv("XIAOMUSIC_ENABLE_SAVE_TAG", "false").lower() == "true"
+        parse_bool(os.getenv("XIAOMUSIC_ENABLE_SAVE_TAG", "false"))
     )
     enable_analytics: bool = (
-        os.getenv("XIAOMUSIC_ENABLE_ANALYTICS", "true").lower() == "true"
+        parse_bool(os.getenv("XIAOMUSIC_ENABLE_ANALYTICS", "false"))
+    )
+    # 自维护：统计上报凭据改为可配置，留空则完全不上报
+    analytics_measurement_id: str = os.getenv(
+        "XIAOMUSIC_ANALYTICS_MEASUREMENT_ID", ""
+    )
+    analytics_api_secret: str = os.getenv("XIAOMUSIC_ANALYTICS_API_SECRET", "")
+    # 自维护：错误上报 DSN，留空则不初始化 Sentry
+    sentry_dsn: str = os.getenv("XIAOMUSIC_SENTRY_DSN", "")
+    # 自维护：升级包地址模板，留空表示禁用在线升级（避免被上游包覆盖本地改动）
+    # 示例: https://your.host/releases/download/{version}/app-{arch}{lite_tag}.tar.gz
+    update_url_template: str = os.getenv("XIAOMUSIC_UPDATE_URL", "")
+    # 自维护：是否检查上游新版本（默认关闭）
+    check_update: bool = (
+        parse_bool(os.getenv("XIAOMUSIC_CHECK_UPDATE", "false"))
     )
     get_ask_by_mina: bool = (
-        os.getenv("XIAOMUSIC_GET_ASK_BY_MINA", "false").lower() == "true"
+        parse_bool(os.getenv("XIAOMUSIC_GET_ASK_BY_MINA", "false"))
     )
     play_type_one_tts_msg: str = os.getenv(
         "XIAOMUSIC_PLAY_TYPE_ONE_TTS_MSG", "已经设置为单曲循环"
@@ -240,17 +263,20 @@ class Config:
     )
     # 开启语音删除歌曲
     enable_cmd_del_music: bool = (
-        os.getenv("XIAOMUSIC_ENABLE_CMD_DEL_MUSIC", "false").lower() == "true"
+        parse_bool(os.getenv("XIAOMUSIC_ENABLE_CMD_DEL_MUSIC", "false"))
     )
     # 网络歌曲使用proxy
     web_music_proxy: bool = (
-        os.getenv("XIAOMUSIC_WEB_MUSIC_PROXY", "true").lower() == "true"
+        parse_bool(os.getenv("XIAOMUSIC_WEB_MUSIC_PROXY", "true"))
     )
+    # SSRF 防护：代理默认只允许公网地址与自身服务地址，
+    # 如需代理自建内网音源，把 host:port 以逗号分隔填入此项
+    proxy_allow_hosts: str = os.getenv("XIAOMUSIC_PROXY_ALLOW_HOSTS", "")
     # edge-tts 语音角色
     edge_tts_voice: str = os.getenv("XIAOMUSIC_EDGE_TTS_VOICE", "zh-CN-XiaoyiNeural")
     # 是否启用定时清理临时文件
     enable_auto_clean_temp: bool = (
-        os.getenv("XIAOMUSIC_ENABLE_AUTO_CLEAN_TEMP", "true").lower() == "true"
+        parse_bool(os.getenv("XIAOMUSIC_ENABLE_AUTO_CLEAN_TEMP", "true"))
     )
     qrcode_timeout: int = os.getenv("QRCODE_TIMEOUT", 120)
 
@@ -316,9 +342,7 @@ class Config:
             expected_type = type_hints[k]
             try:
                 if expected_type is bool:
-                    converted_value = False
-                    if str(v).lower() == "true":
-                        converted_value = True
+                    converted_value = parse_bool(v)
                 elif expected_type == dict[str, Device]:
                     converted_value = {}
                     for kk, vv in v.items():

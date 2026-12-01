@@ -79,6 +79,14 @@ class XiaoMusicDevice:
         self._play_failed_cnt = 0
 
         self._play_list = []
+        # 记录 _play_list 是基于哪一版歌单构建的，避免每次切歌都全量重建
+        self._play_list_version = -1
+        self._play_list_name = None
+
+        # 播放流程串行化：避免语音与网页同时点播时互相踩状态
+        # 用任务标识实现“同任务递归不加锁”，防止切歌递归导致自死锁
+        self._play_lock = asyncio.Lock()
+        self._play_lock_task = None
 
         # 关机定时器
         self._stop_timer = None
@@ -195,6 +203,18 @@ class XiaoMusicDevice:
         # 获取大管家（Library）里最新鲜的歌单数据
         latest_list = self.xiaomusic.music_library.music_list[list_name]
 
+        # 歌单内容与所选歌单都没变时直接复用，避免每次切歌都做 O(n) 重建
+        current_version = getattr(
+            self.xiaomusic.music_library, "music_list_version", 0
+        )
+        if (
+            not force_reshuffle
+            and self._play_list
+            and self._play_list_version == current_version
+            and self._play_list_name == list_name
+        ):
+            return
+
         # ==========================================
         # 随机播放模式 (PLAY_TYPE_RND) 的调度
         # ==========================================
@@ -252,6 +272,9 @@ class XiaoMusicDevice:
                 if not has_non_str_item:
                     self._play_list.sort(key=custom_sort_key)
             self.log.info(f"顺序模式更新，不打乱 {list_name}")
+
+        self._play_list_version = current_version
+        self._play_list_name = list_name
 
     async def play(self, name="", search_key=""):
         """播放歌曲（外部接口）"""
@@ -502,6 +525,25 @@ class XiaoMusicDevice:
         self._prefetch_timer = asyncio.create_task(_do_prefetch())
 
     async def _playmusic(self, name):
+        """播放音乐（串行化入口）
+
+        同一设备同时只允许一个播放流程。同一任务内的递归调用（切下一首）直接放行，
+        否则会自死锁。
+        """
+        current = asyncio.current_task()
+        if self._play_lock_task is current:
+            return await self._playmusic_inner(name)
+
+        if self._play_lock.locked():
+            self.log.info(f"上一次播放流程尚未结束，等待中 did: {self.did}")
+        async with self._play_lock:
+            self._play_lock_task = current
+            try:
+                return await self._playmusic_inner(name)
+            finally:
+                self._play_lock_task = None
+
+    async def _playmusic_inner(self, name):
         """播放音乐的核心实现"""
         # 取消组内所有的下一首歌曲的定时器
         await self.cancel_group_next_timer()
@@ -699,7 +741,7 @@ class XiaoMusicDevice:
             )
             await self.stop_if_xiaoai_is_playing(device_id)
         except Exception as e:
-            self.log.warning(f"Execption {e}")
+            self.log.warning(f"Exception {e}")
 
     async def get_if_xiaoai_is_playing(self):
         """检查小爱是否正在播放"""
@@ -909,7 +951,7 @@ class XiaoMusicDevice:
                         self.device_id, value
                     )
         except Exception as e:
-            self.log.exception(f"Execption {e}")
+            self.log.exception(f"Exception {e}")
 
     async def _text_to_speech_edge_tts(self, value):
         """使用 edge-tts 进行文字转语音"""
@@ -1013,7 +1055,7 @@ class XiaoMusicDevice:
                     f"play_one_url play_by_url device_id:{device_id} ret:{ret} url:{url}"
                 )
         except Exception as e:
-            self.log.exception(f"Execption {e}")
+            self.log.exception(f"Exception {e}")
         return ret
 
     async def _get_audio_id(self, name):
@@ -1094,30 +1136,27 @@ class XiaoMusicDevice:
         await self.cancel_next_timer()
 
         async def _do_next():
-            await asyncio.sleep(sec)
             try:
-                self.log.info(f"定时器时间到了 did: {self.did}")
-                current_timer = self._next_timer
-                if current_timer:
-                    # 取消任务（防止任务被重复触发，即使sleep已结束）
-                    current_timer.cancel()
-                    try:
-                        await current_timer  # 等待任务取消完成，避免警告
-                    except asyncio.CancelledError:
-                        pass
-                    # 再置空引用
-                    self._next_timer = None
-                    if self.device.play_type == PLAY_TYPE_SIN:
-                        self.log.info(f"单曲播放不继续播放下一首 did: {self.did}")
-                        await self.stop(arg1="notts")
-                    else:
-                        await self._play_next()
-                else:
+                await asyncio.sleep(sec)
+                # 不再取消自己：用引用比对判断是否仍是当前定时器
+                if self._next_timer is None:
                     self.log.info(f"定时器时间到了但是不见了 did: {self.did}")
                     await self.stop(arg1="notts")
-
+                    return
+                if self._next_timer is not asyncio.current_task():
+                    self.log.info(f"定时器已被替换，忽略本次触发 did: {self.did}")
+                    return
+                self._next_timer = None
+                self.log.info(f"定时器时间到了 did: {self.did}")
+                if self.device.play_type == PLAY_TYPE_SIN:
+                    self.log.info(f"单曲播放不继续播放下一首 did: {self.did}")
+                    await self.stop(arg1="notts")
+                else:
+                    await self._play_next()
+            except asyncio.CancelledError:
+                raise
             except Exception as e:
-                self.log.error(f"Execption {e}")
+                self.log.error(f"Exception {e}")
 
         self._next_timer = asyncio.create_task(_do_next())
         self.log.info(f"{sec} 秒后将会播放下一首歌曲 did: {self.did}")
@@ -1130,7 +1169,7 @@ class XiaoMusicDevice:
                 self.device_id, volume
             )
         except Exception as e:
-            self.log.exception(f"Execption {e}")
+            self.log.exception(f"Exception {e}")
 
     async def get_volume(self):
         """获取音量"""
@@ -1144,7 +1183,7 @@ class XiaoMusicDevice:
                 "volume", 0
             )
         except Exception as e:
-            self.log.warning(f"Execption {e}")
+            self.log.warning(f"Exception {e}")
         volume = int(volume)
         self.log.info("get_volume. volume:%d", volume)
         return volume
@@ -1159,7 +1198,7 @@ class XiaoMusicDevice:
             info = json.loads(playing_info.get("data", {}).get("info", "{}"))
             return info
         except Exception as e:
-            self.log.warning(f"Execption {e}")
+            self.log.warning(f"Exception {e}")
         return {"volume": 0, "status": 0}
 
     async def set_play_type(self, play_type, dotts=True):
@@ -1221,7 +1260,7 @@ class XiaoMusicDevice:
             try:
                 await self.stop(arg1="notts")
             except Exception as e:
-                self.log.exception(f"Execption {e}")
+                self.log.exception(f"Exception {e}")
 
         self._stop_timer = asyncio.create_task(_do_stop())
         await self.do_tts(f"收到,{minute}分钟后将关机")
