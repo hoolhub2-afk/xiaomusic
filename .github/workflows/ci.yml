@@ -9,6 +9,7 @@ on:
   workflow_dispatch:
 
 env:
+  GIT_DEFAULT_HASH: sha256
   VERSION_TAG: ghcr.io/hoolhub2-afk/xiaomusic:${{ github.ref_name }}
   LATEST_TAG: ghcr.io/hoolhub2-afk/xiaomusic:latest
   STABLE_TAG: ghcr.io/hoolhub2-afk/xiaomusic:stable
