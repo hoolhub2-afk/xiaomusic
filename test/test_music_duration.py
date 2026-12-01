@@ -18,7 +18,7 @@ async def main(directory):
     print(local_musics)
     for _, files in local_musics.items():
         for file in files:
-            await test_one_music(file)
+            await manual_test_one_music(file)
 
 
 if __name__ == "__main__":
